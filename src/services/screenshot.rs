@@ -26,8 +26,8 @@ pub fn capture_screen(cx: &mut App) {
 ///
 /// 写入剪贴板时不登记写入抑制，剪贴板监听会把它收进历史。
 pub(crate) fn publish_capture(width: u32, height: u32, bgra: &[u8], cx: &mut App) {
-    let result = clipboard::set_captured_image_to_clipboard(width, height, bgra)
-        .map(|()| (width, height));
+    let result =
+        clipboard::set_captured_image_to_clipboard(width, height, bgra).map(|()| (width, height));
     report(result, cx);
 }
 
@@ -45,10 +45,7 @@ fn report(result: Result<(u32, u32), String>, cx: &mut App) {
             translator.translate("notification.screenshot.success.title"),
             translator.translate_with_args(
                 "notification.screenshot.success.detail",
-                &[
-                    ("width", width.to_string()),
-                    ("height", height.to_string()),
-                ],
+                &[("width", width.to_string()), ("height", height.to_string())],
             ),
             NotificationLevel::Success,
         ),

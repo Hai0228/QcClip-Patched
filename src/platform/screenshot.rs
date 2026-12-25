@@ -44,22 +44,22 @@ mod tests {
 #[cfg(target_os = "windows")]
 mod windows_impl {
     use super::CapturedFrame;
-    use windows::core::Interface;
     use windows::Win32::Foundation::POINT;
     use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
     use windows::Win32::Graphics::Direct3D11::{
-        D3D11CreateDevice, D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
-        D3D11_MAPPED_SUBRESOURCE, D3D11_MAP_READ, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC,
-        D3D11_USAGE_STAGING, ID3D11Device, ID3D11DeviceContext, ID3D11Resource, ID3D11Texture2D,
+        D3D11_CPU_ACCESS_READ, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_MAP_READ,
+        D3D11_MAPPED_SUBRESOURCE, D3D11_SDK_VERSION, D3D11_TEXTURE2D_DESC, D3D11_USAGE_STAGING,
+        D3D11CreateDevice, ID3D11Device, ID3D11DeviceContext, ID3D11Resource, ID3D11Texture2D,
     };
     use windows::Win32::Graphics::Dxgi::{
-        IDXGIAdapter, IDXGIDevice, IDXGIOutput, IDXGIOutput1, IDXGIResource, DXGI_ERROR_NOT_FOUND,
-        DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTPUT_DESC,
+        DXGI_ERROR_NOT_FOUND, DXGI_ERROR_WAIT_TIMEOUT, DXGI_OUTPUT_DESC, IDXGIAdapter, IDXGIDevice,
+        IDXGIOutput, IDXGIOutput1, IDXGIResource,
     };
     use windows::Win32::Graphics::Gdi::{
-        GetMonitorInfoW, MonitorFromPoint, MONITORINFO, MONITOR_DEFAULTTONEAREST,
+        GetMonitorInfoW, MONITOR_DEFAULTTONEAREST, MONITORINFO, MonitorFromPoint,
     };
     use windows::Win32::UI::WindowsAndMessaging::GetCursorPos;
+    use windows::core::Interface;
 
     /// 抓取鼠标所在显示器的一帧画面。
     pub fn capture_monitor_under_cursor() -> Result<CapturedFrame, String> {
@@ -92,9 +92,7 @@ mod windows_impl {
             .map_err(|error| format!("显示输出不支持桌面复制：{error}"))?;
         // SAFETY: device 在调用期间存活；DuplicateOutput 会增加内部引用。
         let duplication = unsafe { output1.DuplicateOutput(&device) }.map_err(|error| {
-            format!(
-                "无法启动桌面复制（可能被录屏/投屏软件占用，或当前为受保护内容）：{error}"
-            )
+            format!("无法启动桌面复制（可能被录屏/投屏软件占用，或当前为受保护内容）：{error}")
         })?;
 
         let mut frame_info = Default::default();
