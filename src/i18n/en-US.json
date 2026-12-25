@@ -967,6 +967,8 @@
   "settings.clipboard.no_native_formats": "The list is empty. No new clipboard content will be read while Read all formats is off.",
   "settings.clipboard.mouse_left_behavior": "Left-click on an item",
   "settings.clipboard.mouse_left_behavior_description": "Choose what happens when you left-click a clipboard item.",
+  "settings.clipboard.close_after_left_click": "Close the window after left-click",
+  "settings.clipboard.close_after_left_click_description": "Close the main window right after a left-click action on a clipboard item.",
   "settings.clipboard.mouse_behavior.single_paste": "Single-click paste",
   "settings.clipboard.mouse_behavior.single_plain_text_paste": "Single-click paste as plain text",
   "settings.clipboard.mouse_behavior.single_copy": "Single-click copy",

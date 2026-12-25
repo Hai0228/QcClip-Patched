@@ -1101,6 +1101,8 @@ pub struct ClipboardConfig {
     pub respect_history_exclusion: bool,
     pub mouse_left_behavior: ClipboardMouseBehavior,
     pub mouse_middle_behavior: ClipboardMouseBehavior,
+    /// 左键点击条目执行动作后是否关闭主窗口；关闭时仅默认粘贴流程自行隐藏。
+    pub close_after_left_click: bool,
     pub display_priority: ClipboardDisplayPriority,
     pub preview_priority: ClipboardPreviewPriority,
     pub preview_types: Vec<ClipboardPreviewType>,
@@ -1444,6 +1446,7 @@ impl Default for ClipboardConfig {
             respect_history_exclusion: true,
             mouse_left_behavior: ClipboardMouseBehavior::SinglePaste,
             mouse_middle_behavior: ClipboardMouseBehavior::SinglePlainTextPaste,
+            close_after_left_click: false,
             display_priority: ClipboardDisplayPriority::default(),
             preview_priority: ClipboardPreviewPriority::default(),
             preview_types: ClipboardPreviewType::ALL.to_vec(),

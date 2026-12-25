@@ -967,6 +967,8 @@
   "settings.clipboard.no_native_formats": "名单为空。关闭“读取全部格式”时，不会读取新的剪贴板内容。",
   "settings.clipboard.mouse_left_behavior": "左键点击条目",
   "settings.clipboard.mouse_left_behavior_description": "选择鼠标左键点击剪贴板条目时执行的操作。",
+  "settings.clipboard.close_after_left_click": "左键点击后关闭窗口",
+  "settings.clipboard.close_after_left_click_description": "开启后，左键点击剪贴板条目执行完动作即关闭主窗口。",
   "settings.clipboard.mouse_behavior.single_paste": "单击粘贴",
   "settings.clipboard.mouse_behavior.single_plain_text_paste": "单击粘贴纯文本",
   "settings.clipboard.mouse_behavior.single_copy": "单击复制",

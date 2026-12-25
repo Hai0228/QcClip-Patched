@@ -618,6 +618,13 @@ fn read_clipboard(object: &Map<String, Value>, warnings: &mut Vec<String>) -> Cl
             default.mouse_middle_behavior,
             warnings,
         ),
+        close_after_left_click: read_field(
+            object,
+            "closeAfterLeftClick",
+            "clipboard.closeAfterLeftClick",
+            default.close_after_left_click,
+            warnings,
+        ),
         display_priority: read_field(
             object,
             "displayPriority",

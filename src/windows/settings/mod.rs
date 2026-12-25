@@ -566,6 +566,12 @@ fn search_target_specs() -> &'static [SearchTargetSpec] {
         },
         SearchTargetSpec {
             page: MainWindow,
+            title_key: "settings.clipboard.close_after_left_click",
+            description_key: Some("settings.clipboard.close_after_left_click_description"),
+            ratio: 0.50,
+        },
+        SearchTargetSpec {
+            page: MainWindow,
             title_key: "settings.clipboard.mouse_middle_behavior",
             description_key: Some("settings.clipboard.mouse_middle_behavior_description"),
             ratio: 0.54,

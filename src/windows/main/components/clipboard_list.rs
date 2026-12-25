@@ -3175,6 +3175,7 @@ fn run_row_mouse_behavior(
     behavior: ClipboardMouseBehavior,
     click_count: usize,
     target: &RowMouseTarget,
+    close_after: bool,
     window: &mut Window,
     cx: &mut Context<MainWindow>,
 ) {
@@ -3221,6 +3222,10 @@ fn run_row_mouse_behavior(
                 this.add_to_favorites(target.item_id, cx);
             }
         }
+    }
+    // 设置项开启时，动作执行后关闭主窗口；固定窗口由 hide_main_window 内部拦截。
+    if close_after {
+        cx.defer(|cx| crate::windows::main::hide_main_window(cx));
     }
     cx.notify();
 }
@@ -3604,12 +3609,15 @@ fn render_row(
                 behavior,
                 event.click_count(),
                 &middle_click_target,
+                false,
                 window,
                 cx,
             );
         }))
         .on_click(cx.listener(move |this, event: &ClickEvent, window, cx| {
-            let behavior = config_runtime::clipboard_config(cx).mouse_left_behavior;
+            let clipboard = config_runtime::clipboard_config(cx);
+            let behavior = clipboard.mouse_left_behavior;
+            let close_after = clipboard.close_after_left_click;
             if !event.standard_click() {
                 return;
             }
@@ -3624,6 +3632,7 @@ fn render_row(
                 behavior,
                 event.click_count(),
                 &left_click_target,
+                close_after,
                 window,
                 cx,
             );

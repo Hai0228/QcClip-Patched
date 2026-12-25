@@ -454,6 +454,26 @@ impl SettingsWindowView {
                     }
                 });
 
+        let close_after_left_click_switch =
+            Switch::new("settings-clipboard-close-after-left-click")
+                .large()
+                .checked(clipboard.close_after_left_click)
+                .accessibility_label(
+                    translator.translate("settings.clipboard.close_after_left_click"),
+                )
+                .on_click({
+                    let view = view.clone();
+                    let save_error = save_error.clone();
+                    move |checked, _, cx| {
+                        persist_clipboard_change(
+                            view.clone(),
+                            move |clipboard| clipboard.close_after_left_click = *checked,
+                            save_error.clone(),
+                            cx,
+                        );
+                    }
+                });
+
         let window_options = settings_group(theme)
             .child(
                 self.setting_row(
@@ -574,6 +594,18 @@ impl SettingsWindowView {
                             .into(),
                     ),
                     mouse_left_behavior_selector,
+                ),
+            )
+            .child(
+                self.setting_row(
+                    theme,
+                    translator.translate("settings.clipboard.close_after_left_click"),
+                    Some(
+                        translator
+                            .translate("settings.clipboard.close_after_left_click_description")
+                            .into(),
+                    ),
+                    close_after_left_click_switch,
                 ),
             )
             .child(
@@ -1081,6 +1113,7 @@ fn reset_main_window_fields(clipboard: &mut ClipboardConfig) {
     clipboard.filter_hover_delay_ms = default.filter_hover_delay_ms;
     clipboard.move_pasted_to_first_in_clipboard = default.move_pasted_to_first_in_clipboard;
     clipboard.move_pasted_to_first_in_favorites = default.move_pasted_to_first_in_favorites;
+    clipboard.close_after_left_click = default.close_after_left_click;
     clipboard.confirm_favorite_removal = default.confirm_favorite_removal;
     clipboard.search_engines = default.search_engines;
 }
