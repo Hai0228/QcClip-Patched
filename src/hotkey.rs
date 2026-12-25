@@ -48,6 +48,7 @@ pub(crate) struct HotkeyRuntime {
     clipboard_monitor_hotkey: Option<HotKey>,
     formatted_paste_hotkey: Option<HotKey>,
     upload_latest_hotkey: Option<HotKey>,
+    screenshot_hotkey: Option<HotKey>,
     pull_latest_hotkey: Option<HotKey>,
     plain_text_paste_hotkey: Option<HotKey>,
     quick_paste_hotkey: Option<HotKey>,
@@ -75,6 +76,7 @@ pub(crate) struct HotkeyRuntime {
     suspended_clipboard_monitor_status: Option<RegistrationStatus>,
     suspended_formatted_paste_status: Option<RegistrationStatus>,
     suspended_upload_latest_status: Option<RegistrationStatus>,
+    suspended_screenshot_status: Option<RegistrationStatus>,
     suspended_pull_latest_status: Option<RegistrationStatus>,
     suspended_plain_text_paste_status: Option<RegistrationStatus>,
     suspended_quick_paste_status: Option<RegistrationStatus>,
@@ -88,6 +90,7 @@ pub(crate) struct HotkeyRuntime {
     clipboard_monitor_status: RegistrationStatus,
     formatted_paste_status: RegistrationStatus,
     upload_latest_status: RegistrationStatus,
+    screenshot_status: RegistrationStatus,
     pull_latest_status: RegistrationStatus,
     plain_text_paste_status: RegistrationStatus,
     quick_paste_status: RegistrationStatus,
@@ -106,6 +109,7 @@ enum HotkeyCommand {
     ToggleClipboardMonitor,
     ToggleFormattedPaste,
     UploadLatest,
+    Screenshot,
     PullLatest,
     PlainTextPaste,
     QuickPaste,
@@ -231,6 +235,7 @@ impl HotkeyRuntime {
             clipboard_monitor_hotkey: None,
             formatted_paste_hotkey: None,
             upload_latest_hotkey: None,
+            screenshot_hotkey: None,
             pull_latest_hotkey: None,
             plain_text_paste_hotkey: None,
             quick_paste_hotkey: None,
@@ -258,6 +263,7 @@ impl HotkeyRuntime {
             suspended_clipboard_monitor_status: None,
             suspended_formatted_paste_status: None,
             suspended_upload_latest_status: None,
+            suspended_screenshot_status: None,
             suspended_pull_latest_status: None,
             suspended_plain_text_paste_status: None,
             suspended_quick_paste_status: None,
@@ -271,6 +277,7 @@ impl HotkeyRuntime {
             clipboard_monitor_status: RegistrationStatus::Disabled,
             formatted_paste_status: RegistrationStatus::Disabled,
             upload_latest_status: RegistrationStatus::Disabled,
+            screenshot_status: RegistrationStatus::Disabled,
             pull_latest_status: RegistrationStatus::Disabled,
             plain_text_paste_status: RegistrationStatus::Disabled,
             quick_paste_status: RegistrationStatus::Disabled,
@@ -300,6 +307,9 @@ impl HotkeyRuntime {
         }
         if let Err(error) = runtime.apply_upload_latest(shortcuts.upload_latest.as_ref()) {
             tracing::error!("注册上传最新内容快捷键失败：{error}");
+        }
+        if let Err(error) = runtime.apply_screenshot(shortcuts.screenshot.as_ref()) {
+            tracing::error!("注册截图快捷键失败：{error}");
         }
         if let Err(error) = runtime.apply_pull_latest(shortcuts.pull_latest.as_ref()) {
             tracing::error!("注册拉取最新内容快捷键失败：{error}");
@@ -402,6 +412,11 @@ impl HotkeyRuntime {
                             if is_hotkey_event_active(event, cx) =>
                         {
                             crate::windows::main::MainWindowService::upload_latest_shortcut(cx)
+                        }
+                        (HotkeyCommand::Screenshot, HotKeyState::Pressed)
+                            if is_hotkey_event_active(event, cx) =>
+                        {
+                            crate::services::screenshot::capture_screen(cx)
                         }
                         (HotkeyCommand::PullLatest, HotKeyState::Pressed)
                             if is_hotkey_event_active(event, cx) =>
@@ -905,6 +920,51 @@ impl HotkeyRuntime {
         self.pull_latest_hotkey = Some(next);
         self.set_active_command(next, HotkeyCommand::PullLatest);
         self.pull_latest_status = RegistrationStatus::Registered;
+        Ok(())
+    }
+
+    fn apply_screenshot(&mut self, binding: Option<&ShortcutBinding>) -> Result<(), String> {
+        let next = binding.map(binding_to_hotkey).transpose()?;
+
+        if self.screenshot_hotkey == next {
+            self.screenshot_status = if next.is_some() {
+                RegistrationStatus::Registered
+            } else {
+                RegistrationStatus::Disabled
+            };
+            return Ok(());
+        }
+
+        if self.manager.is_none() && next.is_some() {
+            self.screenshot_status = RegistrationStatus::Failed;
+            return Err("全局快捷键管理器不可用".to_owned());
+        }
+
+        if let Some(current) = self.screenshot_hotkey {
+            self.remove_active_command(current.id());
+            self.unregister(current)?;
+            self.screenshot_hotkey = None;
+        }
+
+        let Some(next) = next else {
+            self.screenshot_status = RegistrationStatus::Disabled;
+            return Ok(());
+        };
+        if self.has_active_command(next.id()) {
+            self.screenshot_status = RegistrationStatus::Failed;
+            return Err("快捷键与另一条快捷键重复".to_owned());
+        }
+        let Some(manager) = self.manager.as_ref() else {
+            self.screenshot_status = RegistrationStatus::Failed;
+            return Err("全局快捷键管理器不可用".to_owned());
+        };
+        manager
+            .register(next)
+            .map_err(|error| format!("系统拒绝注册快捷键：{error}"))?;
+
+        self.screenshot_hotkey = Some(next);
+        self.set_active_command(next, HotkeyCommand::Screenshot);
+        self.screenshot_status = RegistrationStatus::Registered;
         Ok(())
     }
 
@@ -1459,6 +1519,12 @@ impl HotkeyRuntime {
                 first_error.get_or_insert(error);
             }
         }
+        if let Some(current) = self.screenshot_hotkey.take() {
+            self.remove_active_command(current.id());
+            if let Err(error) = self.unregister(current) {
+                first_error.get_or_insert(error);
+            }
+        }
         if let Some(current) = self.pull_latest_hotkey.take() {
             self.remove_active_command(current.id());
             if let Err(error) = self.unregister(current) {
@@ -1520,6 +1586,7 @@ impl HotkeyRuntime {
         let formatted_paste_result =
             self.apply_formatted_paste(shortcuts.toggle_formatted_paste.as_ref());
         let upload_latest_result = self.apply_upload_latest(shortcuts.upload_latest.as_ref());
+        let screenshot_result = self.apply_screenshot(shortcuts.screenshot.as_ref());
         let pull_latest_result = self.apply_pull_latest(shortcuts.pull_latest.as_ref());
         let plain_text_paste_result =
             self.apply_plain_text_paste(shortcuts.plain_text_paste.as_ref());
@@ -1532,6 +1599,7 @@ impl HotkeyRuntime {
             .and(clipboard_monitor_result)
             .and(formatted_paste_result)
             .and(upload_latest_result)
+            .and(screenshot_result)
             .and(pull_latest_result)
             .and(plain_text_paste_result)
             .and(quick_paste_result)
@@ -1575,6 +1643,7 @@ impl HotkeyRuntime {
         self.suspended_clipboard_monitor_status = Some(self.clipboard_monitor_status);
         self.suspended_formatted_paste_status = Some(self.formatted_paste_status);
         self.suspended_upload_latest_status = Some(self.upload_latest_status);
+        self.suspended_screenshot_status = Some(self.screenshot_status);
         self.suspended_pull_latest_status = Some(self.pull_latest_status);
         self.suspended_plain_text_paste_status = Some(self.plain_text_paste_status);
         self.suspended_quick_paste_status = Some(self.quick_paste_status);
@@ -1612,6 +1681,7 @@ impl HotkeyRuntime {
         self.suspended_clipboard_monitor_status = None;
         self.suspended_formatted_paste_status = None;
         self.suspended_upload_latest_status = None;
+        self.suspended_screenshot_status = None;
         self.suspended_pull_latest_status = None;
         self.suspended_plain_text_paste_status = None;
         self.suspended_quick_paste_status = None;
@@ -2277,6 +2347,20 @@ pub(crate) fn upload_latest_registration_status(cx: &App) -> RegistrationStatus 
     })
 }
 
+pub(crate) fn screenshot_registration_status(cx: &App) -> RegistrationStatus {
+    cx.read_global::<HotkeyRuntime, _>(|runtime, _| {
+        if !runtime.global_enabled {
+            RegistrationStatus::Disabled
+        } else if runtime.suspended {
+            runtime
+                .suspended_screenshot_status
+                .unwrap_or(runtime.screenshot_status)
+        } else {
+            runtime.screenshot_status
+        }
+    })
+}
+
 pub(crate) fn pull_latest_registration_status(cx: &App) -> RegistrationStatus {
     cx.read_global::<HotkeyRuntime, _>(|runtime, _| {
         if !runtime.global_enabled {
@@ -2714,7 +2798,7 @@ pub(crate) fn set_all_session_shortcuts_only_in_window(
 fn configured_bindings(
     shortcuts: &ShortcutsConfig,
 ) -> Vec<(&'static str, Option<&ShortcutBinding>)> {
-    let mut bindings = Vec::with_capacity(SessionShortcutId::ALL.len() + 14);
+    let mut bindings = Vec::with_capacity(SessionShortcutId::ALL.len() + 16);
     bindings.push((
         "settings.shortcuts.toggle_main_window",
         shortcuts.toggle_main_window.as_ref(),
@@ -2740,6 +2824,10 @@ fn configured_bindings(
     bindings.push((
         "settings.shortcuts.upload_latest",
         shortcuts.upload_latest.as_ref(),
+    ));
+    bindings.push((
+        "settings.shortcuts.screenshot",
+        shortcuts.screenshot.as_ref(),
     ));
     bindings.push((
         "settings.shortcuts.pull_latest",
@@ -3097,6 +3185,7 @@ mod tests {
             clipboard_monitor_hotkey: None,
             formatted_paste_hotkey: None,
             upload_latest_hotkey: None,
+            screenshot_hotkey: None,
             pull_latest_hotkey: None,
             plain_text_paste_hotkey: None,
             quick_paste_hotkey: None,
@@ -3124,6 +3213,7 @@ mod tests {
             suspended_clipboard_monitor_status: None,
             suspended_formatted_paste_status: None,
             suspended_upload_latest_status: None,
+            suspended_screenshot_status: None,
             suspended_pull_latest_status: None,
             suspended_plain_text_paste_status: None,
             suspended_quick_paste_status: None,
@@ -3137,6 +3227,7 @@ mod tests {
             clipboard_monitor_status: RegistrationStatus::Disabled,
             formatted_paste_status: RegistrationStatus::Disabled,
             upload_latest_status: RegistrationStatus::Disabled,
+            screenshot_status: RegistrationStatus::Disabled,
             pull_latest_status: RegistrationStatus::Disabled,
             plain_text_paste_status: RegistrationStatus::Disabled,
             quick_paste_status: RegistrationStatus::Disabled,

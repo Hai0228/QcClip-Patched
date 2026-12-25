@@ -9,6 +9,7 @@ pub mod external_drag;
 pub mod image_temp_file;
 pub mod input;
 pub mod os_version;
+pub mod screenshot;
 pub mod shell_open;
 pub(crate) mod single_instance;
 pub(crate) mod system_info;

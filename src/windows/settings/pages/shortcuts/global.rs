@@ -25,6 +25,10 @@ pub(super) const GROUPS: &[Group] = &[
         ],
     ),
     ("settings.page.sync", &[UploadLatest, PullLatest]),
+    (
+        "settings.shortcuts.screenshot_section",
+        &[Screenshot],
+    ),
 ];
 
 impl SettingsWindowView {

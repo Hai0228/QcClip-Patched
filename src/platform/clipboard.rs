@@ -648,6 +648,78 @@ mod windows_clipboard {
         }
     }
 
+    /// 把一帧截图写入系统剪贴板，且**不**登记写入抑制。
+    ///
+    /// 不登记抑制是刻意的：QcClip 自己的剪贴板监听会把这张图当成一次新的
+    /// 复制收进历史，于是截图既在剪贴板里，也出现在历史列表里。
+    pub fn set_captured_image_to_clipboard(
+        width: u32,
+        height: u32,
+        bgra: &[u8],
+    ) -> Result<(), String> {
+        if width == 0 || height == 0 {
+            return Err("截图尺寸为空".to_owned());
+        }
+        if bgra.len() < width as usize * height as usize * 4 {
+            return Err("截图数据不完整".to_owned());
+        }
+        set_native_payloads(&[ClipboardPayload {
+            format_kind: FormatKind::Image.as_str().to_owned(),
+            format_namespace: "windows".to_owned(),
+            format_key: "CF_DIB".to_owned(),
+            format_name: "CF_DIB".to_owned(),
+            native_format_id: Some(8),
+            bytes: dib_bytes_from_bgra(width, height, bgra),
+        }])
+    }
+
+    /// 把自上而下的 BGRA 像素打包成 CF_DIB（BITMAPINFOHEADER + 自下而上的像素）。
+    fn dib_bytes_from_bgra(width: u32, height: u32, bgra: &[u8]) -> Vec<u8> {
+        let stride = width as usize * 4;
+        let mut out = Vec::with_capacity(40 + stride * height as usize);
+        out.extend_from_slice(&40u32.to_le_bytes()); // biSize
+        out.extend_from_slice(&(width as i32).to_le_bytes()); // biWidth
+        out.extend_from_slice(&(height as i32).to_le_bytes()); // biHeight（正数＝自下而上）
+        out.extend_from_slice(&1u16.to_le_bytes()); // biPlanes
+        out.extend_from_slice(&32u16.to_le_bytes()); // biBitCount
+        out.extend_from_slice(&0u32.to_le_bytes()); // biCompression = BI_RGB
+        out.extend_from_slice(&((stride * height as usize) as u32).to_le_bytes()); // biSizeImage
+        out.extend_from_slice(&0i32.to_le_bytes()); // biXPelsPerMeter
+        out.extend_from_slice(&0i32.to_le_bytes()); // biYPelsPerMeter
+        out.extend_from_slice(&0u32.to_le_bytes()); // biClrUsed
+        out.extend_from_slice(&0u32.to_le_bytes()); // biClrImportant
+        for row in (0..height as usize).rev() {
+            out.extend_from_slice(&bgra[row * stride..row * stride + stride]);
+        }
+        out
+    }
+
+    #[cfg(test)]
+    mod dib_tests {
+        use super::dib_bytes_from_bgra;
+
+        #[test]
+        fn packs_bottom_up_dib_header() {
+            // 2x2：上行红、下行蓝（BGRA 排列）
+            let mut bgra = Vec::new();
+            for _ in 0..2 {
+                bgra.extend_from_slice(&[0, 0, 255, 255]);
+            }
+            for _ in 0..2 {
+                bgra.extend_from_slice(&[255, 0, 0, 255]);
+            }
+            let dib = dib_bytes_from_bgra(2, 2, &bgra);
+            assert_eq!(dib.len(), 40 + 2 * 2 * 4);
+            assert_eq!(u32::from_le_bytes(dib[0..4].try_into().unwrap()), 40);
+            assert_eq!(i32::from_le_bytes(dib[4..8].try_into().unwrap()), 2);
+            assert_eq!(i32::from_le_bytes(dib[8..12].try_into().unwrap()), 2);
+            assert_eq!(u16::from_le_bytes(dib[14..16].try_into().unwrap()), 32);
+            // DIB 自下而上：首行像素来自原图最后一行（蓝）
+            assert_eq!(&dib[40..44], &[255, 0, 0, 255]);
+            assert_eq!(&dib[dib.len() - 4..], &[0, 0, 255, 255]);
+        }
+    }
+
     fn set_native_payloads(payloads: &[ClipboardPayload]) -> Result<(), String> {
         // 非文件类型的图片在写入前生成临时文件，写入成功后保留一段时间供外部程序读取。
         let image_temp_file = create_image_temp_file(payloads)?;
@@ -1934,8 +2006,17 @@ pub(crate) use windows_clipboard::capture_queue_selection;
 #[cfg(target_os = "windows")]
 pub use windows_clipboard::{
     ClipboardMonitor, SystemClipboardError, WindowsClipboardSource, capture_selection,
-    copy_to_clipboard, paste_into_active_window,
+    copy_to_clipboard, paste_into_active_window, set_captured_image_to_clipboard,
 };
+
+#[cfg(not(target_os = "windows"))]
+pub fn set_captured_image_to_clipboard(
+    _width: u32,
+    _height: u32,
+    _bgra: &[u8],
+) -> Result<(), String> {
+    Err("当前平台暂不支持写入剪贴板".into())
+}
 
 #[cfg(not(target_os = "windows"))]
 mod unsupported {

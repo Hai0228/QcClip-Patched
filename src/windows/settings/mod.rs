@@ -49,6 +49,7 @@ enum ShortcutRecordingTarget {
     ToggleClipboardMonitor,
     ToggleFormattedPaste,
     UploadLatest,
+    Screenshot,
     PullLatest,
     PlainTextPaste,
     QuickPaste,

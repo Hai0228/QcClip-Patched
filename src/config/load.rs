@@ -1066,6 +1066,13 @@ fn read_shortcuts(object: &Map<String, Value>, warnings: &mut Vec<String>) -> Sh
             default.upload_latest.clone(),
             warnings,
         ),
+        screenshot: read_field(
+            object,
+            "screenshot",
+            "shortcuts.screenshot",
+            default.screenshot.clone(),
+            warnings,
+        ),
         pull_latest: read_field(
             object,
             "pullLatest",
@@ -1204,6 +1211,7 @@ fn read_shortcuts(object: &Map<String, Value>, warnings: &mut Vec<String>) -> Sh
                 &shortcuts.toggle_clipboard_monitor,
                 &shortcuts.toggle_formatted_paste,
                 &shortcuts.upload_latest,
+                &shortcuts.screenshot,
                 &shortcuts.pull_latest,
                 &shortcuts.plain_text_paste,
                 &shortcuts.quick_paste,

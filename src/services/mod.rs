@@ -15,6 +15,7 @@ pub(crate) mod paste_key;
 pub(crate) mod paste_queue;
 pub(crate) mod quick_favorite;
 pub mod recovery;
+pub mod screenshot;
 pub mod sound;
 pub mod storage;
 pub(crate) mod sync;
